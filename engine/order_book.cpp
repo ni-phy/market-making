@@ -27,20 +27,65 @@ class OrderBook{
     private:
         std::map<std::uint64_t, std::deque<Order>, std::greater<std::uint64_t>> bids_;
         std::map<std::uint64_t, std::deque<Order>> asks_;
+        std::map<std::uint64_t, std::uint64_t> id_price_;
+    public:
+        bool addOrder(const Order& order){
+            if (!is_valid_limit_order(order) || id_price_.find(order.id) != id_price_.end()){
+                return false;
+            }
+            id_price_[order.id] = order.price;
 
-    bool addOrder(const Order& order){
-        Side side = order.side;
+            if (order.side==Side::Buy){
+                bids_[order.price].push_back(order);
+            } else {
+                asks_[order.price].push_back(order);
+            }
+            return true;
+        }
+        bool cancelOrder(std::uint64_t id){
+            auto id_it = id_price_.find(id);
+            if (id_it == id_price_.end()){
+                return false;
+            }
 
-        if (!is_valid_limit_order(order)){
+            const auto price = id_it->second;
+
+            auto ask_level_it = asks_.find(price);
+            if (ask_level_it != asks_.end()) {
+                auto& orders = ask_level_it->second;
+
+                for (auto it = orders.begin(); it != orders.end(); ++it){
+                    if (it->id == id){
+                        orders.erase(it);
+
+                        if (orders.empty()){
+                            asks_.erase(ask_level_it);
+                        }
+
+                        id_price_.erase(id_it);
+                        return true;
+                    }
+                }
+            }
+
+            auto bid_level_it = bids_.find(price);
+            if (bid_level_it != bids_.end()) {
+                auto& orders = bid_level_it->second;
+
+                for (auto it = orders.begin(); it != orders.end(); ++it){
+                    if (it->id == id){
+                        orders.erase(it);
+
+                        if (orders.empty()){
+                            bids_.erase(bid_level_it);
+                        }
+
+                        id_price_.erase(id_it);
+                        return true;
+                    }
+                }
+            }
             return false;
-        }
 
-        if (side==Side::Buy){
-            asks_[order.price].push_back(order)
-        } else {
-            bids_[order.price].push_back(order)
         }
-        return true;
-    }
-
-}
+};
