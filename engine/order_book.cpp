@@ -2,6 +2,7 @@
 #include <map>
 #include <deque>
 #include <functional>
+#include <algorithm>
 
 enum class Side {
 	Buy,
@@ -86,6 +87,68 @@ class OrderBook{
                 }
             }
             return false;
-
         }
+        bool receiveOrder(Order incoming){
+            if (incoming.side==Side::Sell) {
+                while (incoming.quantity > 0 && ! bids_.empty()){
+                    auto price_lvl = bids_.begin();
+                    const auto best_price = price_lvl->first;
+                    
+                    if (incoming.price>best_price){
+                        break;
+                    }
+
+                    auto& pending_orders = price_lvl->second;
+                    Order& pending = pending_orders.front();
+
+                    auto trade_quantity = std::min(incoming.quantity, pending.quantity);
+
+                    incoming.quantity -= trade_quantity;
+                    pending.quantity -= trade_quantity;
+
+                    if (pending.quantity==0){
+                        pending_orders.pop_front();
+                    }
+                    if (pending_orders.empty()){
+                        bids_.erase(price_lvl);
+                    }
+
+                }
+                if (incoming.quantity>0){
+                    return addOrder(incoming);
+                }
+                return true;
+            }
+            if (incoming.side==Side::Buy) {
+                while (incoming.quantity > 0 && ! asks_.empty()){
+                    auto price_lvl = asks_.begin();
+                    const auto best_price = price_lvl->first;
+                    
+                    if (incoming.price<best_price){
+                        break;
+                    }
+
+                    auto& pending_orders = price_lvl->second;
+                    Order& pending = pending_orders.front();
+
+                    auto trade_quantity = std::min(incoming.quantity, pending.quantity);
+
+                    incoming.quantity -= trade_quantity;
+                    pending.quantity -= trade_quantity;
+
+                    if (pending.quantity==0){
+                        pending_orders.pop_front();
+                    }
+                    if (pending_orders.empty()){
+                        bids_.erase(price_lvl);
+                    }
+
+                }
+                if (incoming.quantity>0){
+                    return addOrder(incoming);
+                }
+                return true;
+            }
+            return false;
+        } 
 };
