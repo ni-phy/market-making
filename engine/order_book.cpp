@@ -3,6 +3,7 @@
 #include <deque>
 #include <functional>
 #include <algorithm>
+#include <optional>
 
 enum class Side {
 	Buy,
@@ -14,6 +15,17 @@ struct Order {
 	Side side;
 	std::uint64_t price;
 	std::uint64_t quantity;
+};
+
+struct Spread {
+    std::optional<std::uint64_t> bid;
+    std::optional<std::uint64_t> ask;
+};
+
+struct Event {
+    std::uint64_t order_id;
+    std::uint64_t price;
+    std::uint64_t quantity;
 };
 
 bool is_valid(Side side) {
@@ -89,6 +101,9 @@ class OrderBook{
             return false;
         }
         bool receiveOrder(Order incoming){
+            if (!is_valid_limit_order(incoming)){
+                return false;
+            }
             if (incoming.side==Side::Sell) {
                 while (incoming.quantity > 0 && ! bids_.empty()){
                     auto price_lvl = bids_.begin();
@@ -107,6 +122,7 @@ class OrderBook{
                     pending.quantity -= trade_quantity;
 
                     if (pending.quantity==0){
+                        id_price_.erase(pending.id);
                         pending_orders.pop_front();
                     }
                     if (pending_orders.empty()){
@@ -137,10 +153,11 @@ class OrderBook{
                     pending.quantity -= trade_quantity;
 
                     if (pending.quantity==0){
+                        id_price_.erase(pending.id);
                         pending_orders.pop_front();
                     }
                     if (pending_orders.empty()){
-                        bids_.erase(price_lvl);
+                        asks_.erase(price_lvl);
                     }
 
                 }
@@ -151,4 +168,14 @@ class OrderBook{
             }
             return false;
         } 
+        Spread topOfBook() const {
+            Spread current;
+            if (!bids_.empty()){
+                current.bid = bids_.begin()->first;
+            }
+            if (!asks_.empty()){
+                current.ask = asks_.begin()->first;
+            }
+            return current;
+        }
 };
