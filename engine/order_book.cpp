@@ -18,8 +18,10 @@ struct Order {
 };
 
 struct Spread {
-    std::optional<std::uint64_t> bid;
-    std::optional<std::uint64_t> ask;
+    std::optional<std::uint64_t> Pb;
+    std::optional<std::uint64_t> Pa;
+    std::optional<std::uint64_t> Qa;
+    std::optional<std::uint64_t> Qb;
 };
 
 struct Event {
@@ -168,13 +170,27 @@ class OrderBook{
             }
             return false;
         } 
-        Spread topOfBook() const {
+        Spread bookState() const {
             Spread current;
             if (!bids_.empty()){
-                current.bid = bids_.begin()->first;
+                current.Pb = bids_.begin()->first;
+                const auto& orders = bids_.begin()->second;
+                std::uint64_t cQb = 0;
+
+                for (const auto& order:orders){
+                    cQb += order.quantity;
+                }
+                current.Qb = cQb;
             }
             if (!asks_.empty()){
-                current.ask = asks_.begin()->first;
+                current.Pa = asks_.begin()->first;
+                const auto& orders = asks_.begin()->second;
+                std::uint64_t cQa = 0;
+
+                for (const auto& order:orders){
+                    cQa += order.quantity;
+                }
+                current.Qa = cQa;
             }
             return current;
         }
