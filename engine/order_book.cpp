@@ -30,6 +30,16 @@ struct Event {
     std::uint64_t quantity;
 };
 
+struct Fill {
+    std::uint64_t maker_id;
+    std::uint64_t taker_id;
+    Side taker_side;
+    std::uint64_t price;
+    std::uint64_t quantity;
+};
+
+using FillCallback = std::function<void(const Fill&)>;
+
 bool is_valid(Side side) {
     return side == Side::Buy || side == Side::Sell;
 }
@@ -43,6 +53,7 @@ class OrderBook{
         std::map<std::uint64_t, std::deque<Order>, std::greater<std::uint64_t>> bids_;
         std::map<std::uint64_t, std::deque<Order>> asks_;
         std::map<std::uint64_t, std::uint64_t> id_price_;
+        std::uint64_t cur_id = 1;
     public:
         bool addOrder(const Order& order){
             if (!is_valid_limit_order(order) || id_price_.find(order.id) != id_price_.end()){
@@ -102,7 +113,12 @@ class OrderBook{
             }
             return false;
         }
-        bool receiveOrder(Order incoming){
+        bool receiveOrder(Side side, std::uint64_t price, std::uint64_t quantity){
+            Order order = Order{cur_id, side, price, quantity};
+            cur_id += 1;
+            return matchOrder(order);
+        }
+        bool matchOrder(Order incoming){
             if (!is_valid_limit_order(incoming)){
                 return false;
             }
