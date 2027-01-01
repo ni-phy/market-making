@@ -1,10 +1,7 @@
-#include "../engine/order_book.cpp"
 #include <cmath>
 
 class MarketMaker{
     private:
-        OrderBook book;
-
         Spread spread = book.bookState();
 
         void PlaceOrder(float quant, float risk_ave, float vol, float k, float time){

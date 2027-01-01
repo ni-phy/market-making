@@ -4,6 +4,9 @@
 #include <functional>
 #include <algorithm>
 #include <optional>
+#include <mutex>
+#include <condition_variable>
+#include <optional>
 
 enum class Side {
 	Buy,
@@ -54,7 +57,26 @@ class OrderBook{
         std::map<std::uint64_t, std::deque<Order>> asks_;
         std::map<std::uint64_t, std::uint64_t> id_price_;
         std::uint64_t cur_id = 1;
+        std::queue<Spread> market_state_;
+        std::mutex mtx;
+        std:conditional_variable cv_;
+
     public:
+        void push(const Spread& spd) {
+            {
+                std::lock_guard<std::mutex> lock(mtx);
+                market_state_.push(spd);
+            }
+            cv_.notify_one();
+        }
+        std::optional Spread pop_market_state() {
+            std::unique_lock<std:mutex> lock(mtx);
+            cv_.wait([this] {return !market_state_.empty() || closed();})
+            if (market_state_.empty()): return std::null;
+            Spread spd = market_state.front()
+            market_state_.pop()
+            return spd;
+        }
         bool addOrder(const Order& order){
             if (!is_valid_limit_order(order) || id_price_.find(order.id) != id_price_.end()){
                 return false;
