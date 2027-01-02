@@ -7,6 +7,7 @@
 #include <mutex>
 #include <condition_variable>
 #include <optional>
+#include <queue>
 
 enum class Side {
 	Buy,
@@ -59,7 +60,8 @@ class OrderBook{
         std::uint64_t cur_id = 1;
         std::queue<Spread> market_state_;
         std::mutex mtx;
-        std:conditional_variable cv_;
+        std::condition_variable cv_;
+        bool closed=false;
 
     public:
         void push(const Spread& spd) {
@@ -69,12 +71,12 @@ class OrderBook{
             }
             cv_.notify_one();
         }
-        std::optional Spread pop_market_state() {
-            std::unique_lock<std:mutex> lock(mtx);
-            cv_.wait([this] {return !market_state_.empty() || closed();})
-            if (market_state_.empty()): return std::null;
-            Spread spd = market_state.front()
-            market_state_.pop()
+        std::optional<Spread> pop_market_state() {
+            std::unique_lock<std::mutex> lock(mtx);
+            cv_.wait(lock, [this] {return !market_state_.empty();});
+            if (market_state_.empty()): {return std::null;}
+            Spread spd = market_state.front();
+            market_state_.pop();
             return spd;
         }
         bool addOrder(const Order& order){
@@ -88,6 +90,7 @@ class OrderBook{
             } else {
                 asks_[order.price].push_back(order);
             }
+            market_state_.push(Spread bookState())
             return true;
         }
         bool cancelOrder(std::uint64_t id){
